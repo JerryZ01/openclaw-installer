@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#e94560"/>
+      <stop offset="100%" style="stop-color:#533483"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background Circle -->
+  <circle cx="128" cy="128" r="120" fill="url(#bgGrad)"/>
+
+  <!-- Lobster/Crab Body -->
+  <ellipse cx="128" cy="140" rx="60" ry="45" fill="#ff6b6b"/>
+
+  <!-- Head -->
+  <circle cx="128" cy="100" r="40" fill="#ff6b6b"/>
+
+  <!-- Eyes -->
+  <circle cx="112" cy="90" r="10" fill="white"/>
+  <circle cx="144" cy="90" r="10" fill="white"/>
+  <circle cx="112" cy="90" r="5" fill="#1a1a2e"/>
+  <circle cx="144" cy="90" r="5" fill="#1a1a2e"/>
+
+  <!-- Left Claw -->
+  <path d="M 70 120 Q 40 100 30 80 Q 25 90 35 110 Q 50 130 75 135" fill="#ff6b6b" stroke="#cc5555" stroke-width="2"/>
+
+  <!-- Right Claw -->
+  <path d="M 186 120 Q 216 100 226 80 Q 231 90 221 110 Q 206 130 181 135" fill="#ff6b6b" stroke="#cc5555" stroke-width="2"/>
+
+  <!-- Legs Left -->
+  <ellipse cx="65" cy="150" rx="15" ry="8" fill="#ff6b6b"/>
+  <ellipse cx="60" cy="165" rx="15" ry="8" fill="#ff6b6b"/>
+  <ellipse cx="65" cy="180" rx="15" ry="8" fill="#ff6b6b"/>
+
+  <!-- Legs Right -->
+  <ellipse cx="191" cy="150" rx="15" ry="8" fill="#ff6b6b"/>
+  <ellipse cx="196" cy="165" rx="15" ry="8" fill="#ff6b6b"/>
+  <ellipse cx="191" cy="180" rx="15" ry="8" fill="#ff6b6b"/>
+
+  <!-- Smile -->
+  <path d="M 115 115 Q 128 125 141 115" stroke="#cc5555" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg>

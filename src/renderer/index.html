@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data: https:;">
+  <title>OpenClaw Installer</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- React and ReactDOM via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+  <!-- Babel for JSX -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"></script>
+  <!-- Font Awesome for icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // Icons
+    const CheckIcon = () => <i className="fas fa-check-circle check-icon"></i>;
+    const ErrorIcon = () => <i className="fas fa-times-circle error-icon"></i>;
+    const SpinnerIcon = () => <i className="fas fa-circle-notch spinning-icon"></i>;
+
+    // Step 1: Welcome / System Check
+    function WelcomeStep({ onNext, onEnableInstall }) {
+      const [nodeCheck, setNodeCheck] = useState({ pending: true });
+      const [internetCheck, setInternetCheck] = useState({ pending: true });
+
+      useEffect(() => {
+        async function runChecks() {
+          const nodeResult = await window.electronAPI.checkNodeVersion();
+          setNodeCheck({
+            success: nodeResult.success,
+            message: nodeResult.success
+              ? `Node.js ${nodeResult.version} detected`
+              : `Node.js ${nodeResult.version} (need v22+)`,
+            details: nodeResult.error || null,
+          });
+
+          const internetResult = await window.electronAPI.checkInternet();
+          setInternetCheck({
+            success: internetResult.success,
+            message: internetResult.success
+              ? 'Internet connection OK'
+              : 'No internet connection',
+          });
+        }
+        runChecks();
+      }, []);
+
+      useEffect(() => {
+        onEnableInstall(nodeCheck.success && internetCheck.success);
+      }, [nodeCheck, internetCheck]);
+
+      const renderCheck = (check, label) => (
+        <div className={`check-item ${check.pending ? 'pending' : check.success ? 'success' : 'fail'}`}>
+          <span className="check-label">{label}</span>
+          <span className="check-result">
+            {check.pending ? (
+              <SpinnerIcon />
+            ) : check.success ? (
+              <CheckIcon />
+            ) : (
+              <ErrorIcon />
+            )}
+            <span className="check-message">{check.message}</span>
+          </span>
+        </div>
+      );
+
+      return (
+        <div className="step-container welcome-step">
+          <div className="logo-section">
+            <div className="logo">🦞</div>
+            <h1 className="title">OpenClaw Installer</h1>
+            <p className="subtitle">Install and configure OpenClaw with ease</p>
+          </div>
+
+          <div className="system-checks">
+            <h2 className="section-title">System Requirements</h2>
+            {renderCheck(nodeCheck, 'Node.js (v22+)')}
+            {renderCheck(internetCheck, 'Internet Connection')}
+          </div>
+
+          <div className="step-info">
+            <p>
+              <i className="fas fa-info-circle"></i>
+              OpenClaw requires Node.js v22 or higher. If you don't have it installed,
+              we'll help you get set up.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    // Step 2: Installing
+    function InstallingStep({ onComplete, onRetry }) {
+      const [status, setStatus] = useState('installing'); // installing, success, error
+      const [logs, setLogs] = useState([]);
+      const [errorMessage, setErrorMessage] = useState('');
+      const logContainerRef = useRef(null);
+
+      useEffect(() => {
+        const handleLog = (logEntry) => {
+          setLogs((prev) => [...prev, logEntry]);
+          // Auto-scroll to bottom
+          setTimeout(() => {
+            if (logContainerRef.current) {
+              logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
+            }
+          }, 10);
+        };
+
+        window.electronAPI.onInstallLog(handleLog);
+
+        async function runInstall() {
+          const result = await window.electronAPI.installOpenClaw();
+          if (result.success) {
+            setStatus('success');
+            setTimeout(() => onComplete(), 1500);
+          } else {
+            setStatus('error');
+            setErrorMessage(result.error);
+          }
+        }
+
+        runInstall();
+      }, []);
+
+      const handleRetry = async () => {
+        setLogs([]);
+        setErrorMessage('');
+        setStatus('installing');
+        onRetry();
+      };
+
+      return (
+        <div className="step-container installing-step">
+          <div className="install-header">
+            {status === 'installing' && (
+              <>
+                <SpinnerIcon />
+                <h2>Installing OpenClaw...</h2>
+                <p>Please wait while we set everything up</p>
+              </>
+            )}
+            {status === 'success' && (
+              <>
+                <CheckIcon />
+                <h2>Installation Complete!</h2>
+                <p>OpenClaw has been successfully installed</p>
+              </>
+            )}
+            {status === 'error' && (
+              <>
+                <ErrorIcon />
+                <h2>Installation Failed</h2>
+                <p>{errorMessage}</p>
+              </>
+            )}
+          </div>
+
+          <div className="terminal-container" ref={logContainerRef}>
+            <div className="terminal-header">
+              <span className="terminal-title">Installation Log</span>
+              <div className="terminal-buttons">
+                <span className="terminal-btn close"></span>
+                <span className="terminal-btn minimize"></span>
+                <span className="terminal-btn maximize"></span>
+              </div>
+            </div>
+            <div className="terminal-body">
+              {logs.map((log, index) => (
+                <div key={index} className={`log-line ${log.type}`}>
+                  <span className="log-prefix">{log.type === 'stderr' ? '❌ ' : '> '}</span>
+                  <span className="log-content">{log.data}</span>
+                </div>
+              ))}
+              {logs.length === 0 && (
+                <div className="log-line">
+                  <span className="log-content">Starting installation...</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {status === 'error' && (
+            <button className="btn btn-primary" onClick={handleRetry}>
+              <i className="fas fa-redo"></i> Retry Installation
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    // Step 3: Configure
+    function ConfigureStep({ onSave, onSkip }) {
+      const [provider, setProvider] = useState('anthropic');
+      const [channel, setChannel] = useState('webchat');
+      const [apiKey, setApiKey] = useState('');
+      const [telegramToken, setTelegramToken] = useState('');
+      const [qqCredentials, setQqCredentials] = useState('');
+      const [feishuAppId, setFeishuAppId] = useState('');
+      const [feishuSecret, setFeishuSecret] = useState('');
+      const [saving, setSaving] = useState(false);
+
+      const handleSave = async () => {
+        setSaving(true);
+        const config = {
+          aiProvider: provider,
+          chatChannel: channel,
+        };
+
+        if (apiKey) config.apiKey = apiKey;
+        if (channel === 'telegram' && telegramToken) config.telegramToken = telegramToken;
+        if (channel === 'qqbot' && qqCredentials) config.qqCredentials = qqCredentials;
+        if (channel === 'feishu') {
+          if (feishuAppId) config.feishuAppId = feishuAppId;
+          if (feishuSecret) config.feishuSecret = feishuSecret;
+        }
+
+        const result = await window.electronAPI.saveConfig(config);
+        setSaving(false);
+
+        if (result.success) {
+          onSave(result.path);
+        } else {
+          alert('Failed to save config: ' + result.error);
+        }
+      };
+
+      const providerOptions = [
+        { value: 'anthropic', label: 'Anthropic (Claude)', icon: '🤖' },
+        { value: 'openai', label: 'OpenAI (GPT)', icon: '🧠' },
+        { value: 'other', label: 'Other Provider', icon: '🔧' },
+      ];
+
+      const channelOptions = [
+        { value: 'webchat', label: 'Just use WebChat', icon: '🌐' },
+        { value: 'telegram', label: 'Telegram Bot', icon: '✈️' },
+        { value: 'qqbot', label: 'QQ Bot', icon: '🐧' },
+        { value: 'feishu', label: 'Feishu/Lark', icon: '📱' },
+        { value: 'wechat', label: 'WeChat', icon: '💚' },
+      ];
+
+      return (
+        <div className="step-container configure-step">
+          <h2 className="section-title">Configure OpenClaw</h2>
+          <p className="section-subtitle">Set up your AI provider and chat channel</p>
+
+          <div className="form-section">
+            <label className="form-label">
+              <i className="fas fa-robot"></i> AI Provider
+            </label>
+            <div className="option-cards">
+              {providerOptions.map((opt) => (
+                <div
+                  key={opt.value}
+                  className={`option-card ${provider === opt.value ? 'selected' : ''}`}
+                  onClick={() => setProvider(opt.value)}
+                >
+                  <span className="option-icon">{opt.icon}</span>
+                  <span className="option-label">{opt.label}</span>
+                  {provider === opt.value && (
+                    <span className="selected-indicator">
+                      <i className="fas fa-check"></i>
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {provider !== 'other' && (
+              <div className="form-group">
+                <label className="form-label">
+                  <i className="fas fa-key"></i> API Key
+                </label>
+                <input
+                  type="password"
+                  className="form-input"
+                  placeholder={`Enter your ${provider === 'anthropic' ? 'Anthropic' : 'OpenAI'} API key`}
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="form-section">
+            <label className="form-label">
+              <i className="fas fa-comments"></i> Chat Channel
+            </label>
+            <div className="radio-group">
+              {channelOptions.map((opt) => (
+                <label key={opt.value} className="radio-item">
+                  <input
+                    type="radio"
+                    name="channel"
+                    value={opt.value}
+                    checked={channel === opt.value}
+                    onChange={(e) => setChannel(e.target.value)}
+                  />
+                  <span className="radio-label">
+                    <span className="radio-icon">{opt.icon}</span>
+                    {opt.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Channel-specific fields */}
+          {channel === 'telegram' && (
+            <div className="form-group">
+              <label className="form-label">
+                <i className="fab fa-telegram"></i> Bot Token
+              </label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="e.g., 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
+                value={telegramToken}
+                onChange={(e) => setTelegramToken(e.target.value)}
+              />
+            </div>
+          )}
+
+          {channel === 'qqbot' && (
+            <div className="form-group">
+              <label className="form-label">
+                <i className="fas fa-robot"></i> QQ Bot Credentials
+              </label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="Enter your QQ bot credentials"
+                value={qqCredentials}
+                onChange={(e) => setQqCredentials(e.target.value)}
+              />
+            </div>
+          )}
+
+          {channel === 'feishu' && (
+            <>
+              <div className="form-group">
+                <label className="form-label">
+                  <i className="fas fa-mobile-alt"></i> Feishu App ID
+                </label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Enter Feishu App ID"
+                  value={feishuAppId}
+                  onChange={(e) => setFeishuAppId(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">
+                  <i className="fas fa-shield-alt"></i> Feishu App Secret
+                </label>
+                <input
+                  type="password"
+                  className="form-input"
+                  placeholder="Enter Feishu App Secret"
+                  value={feishuSecret}
+                  onChange={(e) => setFeishuSecret(e.target.value)}
+                />
+              </div>
+            </>
+          )}
+
+          <div className="step-actions">
+            <button className="btn btn-secondary" onClick={onSkip} disabled={saving}>
+              <i className="fas fa-forward"></i> Skip for Now
+            </button>
+            <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+              {saving ? (
+                <>
+                  <SpinnerIcon />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-save"></i>
+                  Save Configuration
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // Step 4: Done / Launch
+    function DoneStep({ configPath }) {
+      const [autostart, setAutostart] = useState(false);
+      const [toggling, setToggling] = useState(false);
+      const webchatUrl = 'http://localhost:19000';
+
+      useEffect(() => {
+        async function checkAutostart() {
+          const result = await window.electronAPI.checkAutostart();
+          setAutostart(result.enabled);
+        }
+        checkAutostart();
+      }, []);
+
+      const handleOpenWebChat = async () => {
+        await window.electronAPI.openBrowser(webchatUrl);
+      };
+
+      const handleToggleAutostart = async () => {
+        setToggling(true);
+        await window.electronAPI.toggleAutostart(!autostart);
+        setAutostart(!autostart);
+        setToggling(false);
+      };
+
+      const tips = [
+        'Run "openclaw" in your terminal to start the server',
+        'Access WebChat at http://localhost:19000',
+        'Configure settings by editing ~/.openclaw/config.json',
+        'Type "openclaw --help" for more options',
+      ];
+
+      return (
+        <div className="step-container done-step">
+          <div className="success-animation">
+            <div className="success-icon-large">🎉</div>
+            <h2 className="success-title">OpenClaw is Ready!</h2>
+            <p className="success-message">
+              Installation completed successfully. You're all set to start using OpenClaw.
+            </p>
+          </div>
+
+          {configPath && (
+            <div className="config-saved">
+              <CheckIcon />
+              <span>Configuration saved to: {configPath}</span>
+            </div>
+          )}
+
+          <div className="webchat-section">
+            <div className="webchat-info">
+              <h3>
+                <i className="fas fa-globe"></i> WebChat
+              </h3>
+              <p>Start chatting with OpenClaw right now</p>
+            </div>
+            <div className="webchat-url">
+              <code>{webchatUrl}</code>
+            </div>
+            <button className="btn btn-primary btn-large" onClick={handleOpenWebChat}>
+              <i className="fas fa-external-link-alt"></i>
+              Open WebChat in Browser
+            </button>
+          </div>
+
+          <div className="autostart-section">
+            <label className="toggle-container">
+              <input
+                type="checkbox"
+                checked={autostart}
+                onChange={handleToggleAutostart}
+                disabled={toggling}
+              />
+              <span className="toggle-slider"></span>
+              <span className="toggle-label">
+                Launch at Startup
+                {toggling && <SpinnerIcon />}
+              </span>
+            </label>
+          </div>
+
+          <div className="tips-section">
+            <h3>
+              <i className="fas fa-lightbulb"></i> Quick Tips
+            </h3>
+            <ul className="tips-list">
+              {tips.map((tip, index) => (
+                <li key={index}>
+                  <i className="fas fa-check"></i>
+                  {tip}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      );
+    }
+
+    // Main App
+    function App() {
+      const [step, setStep] = useState(1);
+      const [canInstall, setCanInstall] = useState(false);
+      const [configPath, setConfigPath] = useState(null);
+
+      const nextStep = () => setStep((s) => Math.min(s + 1, 4));
+
+      const renderStep = () => {
+        switch (step) {
+          case 1:
+            return (
+              <WelcomeStep
+                onNext={nextStep}
+                onEnableInstall={setCanInstall}
+              />
+            );
+          case 2:
+            return (
+              <InstallingStep
+                onComplete={nextStep}
+                onRetry={() => setStep(2)}
+              />
+            );
+          case 3:
+            return (
+              <ConfigureStep
+                onSave={(path) => {
+                  setConfigPath(path);
+                  nextStep();
+                }}
+                onSkip={() => nextStep()}
+              />
+            );
+          case 4:
+            return <DoneStep configPath={configPath} />;
+          default:
+            return null;
+        }
+      };
+
+      return (
+        <div className="app-container">
+          <div className="sidebar">
+            <div className="sidebar-header">
+              <span className="sidebar-logo">🦞</span>
+              <span className="sidebar-title">OpenClaw</span>
+            </div>
+            <div className="progress-indicator">
+              {[1, 2, 3, 4].map((s) => (
+                <div
+                  key={s}
+                  className={`progress-step ${s === step ? 'active' : s < step ? 'completed' : ''}`}
+                >
+                  <div className="progress-circle">
+                    {s < step ? (
+                      <i className="fas fa-check"></i>
+                    ) : (
+                      s
+                    )}
+                  </div>
+                  <span className="progress-label">
+                    {s === 1 && 'Welcome'}
+                    {s === 2 && 'Install'}
+                    {s === 3 && 'Configure'}
+                    {s === 4 && 'Done'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="main-content">
+            {renderStep()}
+          </div>
+
+          {step < 4 && (
+            <div className="bottom-nav">
+              {step === 1 && (
+                <button
+                  className="btn btn-primary btn-large"
+                  onClick={nextStep}
+                  disabled={!canInstall}
+                >
+                  <i className="fas fa-download"></i>
+                  Install OpenClaw
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Render the app
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

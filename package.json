@@ -1,0 +1,23 @@
+{
+  "name": "openclaw-installer",
+  "version": "1.0.0",
+  "description": "OpenClaw Windows Desktop Installer - A friendly GUI for installing and configuring OpenClaw",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --dir",
+    "dist": "electron-builder --win --publish never"
+  },
+  "keywords": [
+    "openclaw",
+    "installer",
+    "electron",
+    "windows"
+  ],
+  "author": "OpenClaw Team",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}
